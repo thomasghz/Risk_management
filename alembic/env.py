@@ -26,9 +26,9 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 # Override sqlalchemy.url with environment variable if present
-database_url = os.getenv("DATABASE_URL")
+database_url = os.getenv("postgresql://postgres:postgres@localhost:5432/risk_management_db")
 if database_url:
-    config.set_main_option("sqlalchemy.url", database_url)
+    config.set_main_option("sqlalchemy.url","postgresql://postgres:postgres@localhost:5432/risk_management_db")
 
 # add your model's MetaData object here
 # for 'autogenerate' support
@@ -90,3 +90,4 @@ if context.is_offline_mode():
     run_migrations_offline()
 else:
     run_migrations_online()
+
