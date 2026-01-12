@@ -1,0 +1,7 @@
+export { AdministratorDashboard } from './AdministratorDashboard'
+export { RiskChampionDashboard } from './RiskChampionDashboard'
+export { RiskOwnerDashboard } from './RiskOwnerDashboard'
+export { CoordinatorDashboard } from './CoordinatorDashboard'
+export { RMCDashboard } from './RMCDashboard'
+export { SeniorManagementDashboard } from './SeniorManagementDashboard'
+export { MINECOFINDashboard } from './MINECOFINDashboard'
