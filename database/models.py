@@ -137,11 +137,13 @@ class AuditLog(Base):
 # ============================================================================
 
 class RiskRegister(Base):
-    """Risk register (main risk document)"""
+    """Risk register (main risk document) - Parent table"""
     __tablename__ = "risk_registers"
 
     id = Column(Integer, primary_key=True, index=True)
     entity_id = Column(Integer, ForeignKey("entities.id"), nullable=False, index=True)
+    department = Column(String(200), nullable=True)  # Department name
+    assessed_unit = Column(String(200), nullable=False)  # Assessed Unit (e.g., "Risk Management")
     period_year = Column(Integer, nullable=False, index=True)
     period_quarter = Column(Integer, nullable=True)
     title = Column(String(500), nullable=False)
@@ -192,7 +194,7 @@ class CriticalSuccessFactor(Base):
 
 
 class RiskEvent(Base):
-    """Risk events"""
+    """Risk events - Child of Risk Register"""
     __tablename__ = "risk_events"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -201,13 +203,46 @@ class RiskEvent(Base):
     entity_id = Column(Integer, ForeignKey("entities.id"), nullable=False, index=True)
     code = Column(String(50), nullable=False)
     description = Column(Text, nullable=False)
+    
+    # Risk Source and Effect (text fields for now, can link to tables)
     risk_source_id = Column(Integer, ForeignKey("risk_sources.id"), nullable=True)
+    risk_source_description = Column(Text, nullable=True)  # Direct description if not using lookup
+    risk_effect_description = Column(Text, nullable=True)  # Risk effect description
+    
+    # Inherent Risk Assessment
     inherent_likelihood = Column(Integer, nullable=True)  # 1-5 scale
-    inherent_impact = Column(Integer, nullable=True)  # 1-5 scale
+    inherent_impact_financial = Column(Integer, nullable=True)  # Financial loss impact (1-5)
+    inherent_impact_reputation = Column(Integer, nullable=True)  # Reputation impact (1-5)
+    inherent_impact_human_capital = Column(Integer, nullable=True)  # Human capital impact (1-5)
+    inherent_impact_service_delivery = Column(Integer, nullable=True)  # Service delivery impact (1-5)
+    inherent_impact_regulatory = Column(Integer, nullable=True)  # Regulatory impact (1-5)
+    inherent_impact_projects = Column(Integer, nullable=True)  # Projects impact (1-5)
+    inherent_impact_information_systems = Column(Integer, nullable=True)  # Information systems impact (1-5)
+    inherent_overall_consequence = Column(Integer, nullable=True)  # Overall inherent consequence (1-5)
+    inherent_risk_level = Column(SQLEnum(RiskLevel), nullable=True)  # IRL - Inherent Risk Level
+    
+    # Current Controls
+    current_controls_description = Column(Text, nullable=True)  # Description of current controls
+    
+    # Residual Risk Assessment
+    residual_likelihood = Column(Integer, nullable=True)  # 1-5 scale
+    residual_impact_financial = Column(Integer, nullable=True)  # Financial loss impact (1-5)
+    residual_impact_reputation = Column(Integer, nullable=True)  # Reputation impact (1-5)
+    residual_impact_human_capital = Column(Integer, nullable=True)  # Human capital impact (1-5)
+    residual_impact_service_delivery = Column(Integer, nullable=True)  # Service delivery impact (1-5)
+    residual_impact_regulatory = Column(Integer, nullable=True)  # Regulatory impact (1-5)
+    residual_impact_projects = Column(Integer, nullable=True)  # Projects impact (1-5)
+    residual_impact_information_systems = Column(Integer, nullable=True)  # Information systems impact (1-5)
+    residual_overall_consequence = Column(Integer, nullable=True)  # Overall residual consequence (1-5)
+    residual_risk_level = Column(SQLEnum(RiskLevel), nullable=True)  # RRL - Residual Risk Level
+    
+    # Risk Evaluation
+    risk_evaluation = Column(String(20), nullable=True)  # "Accept" or "Treat"
+    
+    # Calculated scores (for backward compatibility and reporting)
     inherent_risk_score = Column(Numeric(10, 2), nullable=True)
-    residual_likelihood = Column(Integer, nullable=True)
-    residual_impact = Column(Integer, nullable=True)
     residual_risk_score = Column(Numeric(10, 2), nullable=True)
+    
     risk_owner_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
@@ -221,6 +256,7 @@ class RiskEvent(Base):
     controls = relationship("Control", back_populates="risk_event", cascade="all, delete-orphan")
     indicators = relationship("Indicator", back_populates="risk_event", cascade="all, delete-orphan")
     compliance_items = relationship("ComplianceItem", back_populates="risk_event", cascade="all, delete-orphan")
+    treatment_plans = relationship("TreatmentPlan", back_populates="risk_event", cascade="all, delete-orphan")
 
 
 class RiskSource(Base):
@@ -281,26 +317,33 @@ class Indicator(Base):
     entity_id = Column(Integer, ForeignKey("entities.id"), nullable=False, index=True)
     indicator_type = Column(String(20), nullable=False)  # KRI or KPI
     code = Column(String(50), nullable=False)
-    name = Column(String(200), nullable=False)
+    name = Column(String(200), nullable=False)  # Key Risk Indicator or KPI name
     description = Column(Text, nullable=True)
-    threshold_min = Column(Numeric(10, 2), nullable=True)
-    threshold_max = Column(Numeric(10, 2), nullable=True)
+    frequency = Column(String(50), nullable=True)  # Frequency (e.g., "Quarterly", "Monthly")
+    threshold_green_amber = Column(Numeric(10, 2), nullable=True)  # Green/Amber threshold
+    threshold_amber_red = Column(Numeric(10, 2), nullable=True)  # Amber/Red threshold
+    responsible_person_id = Column(Integer, ForeignKey("users.id"), nullable=True)  # Responsibility
     unit = Column(String(50), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     # Relationships
     risk_event = relationship("RiskEvent", back_populates="indicators")
+    responsible_person = relationship("User", foreign_keys=[responsible_person_id])
     indicator_records = relationship("IndicatorRecord", back_populates="indicator", cascade="all, delete-orphan")
 
 
 class ComplianceItem(Base):
-    """Compliance requirements"""
+    """Compliance Management - Key Controls and Compliance Questions"""
     __tablename__ = "compliance_items"
 
     id = Column(Integer, primary_key=True, index=True)
     risk_event_id = Column(Integer, ForeignKey("risk_events.id"), nullable=False)
     entity_id = Column(Integer, ForeignKey("entities.id"), nullable=False, index=True)
-    requirement = Column(Text, nullable=False)
+    key_control = Column(Text, nullable=False)  # Key Control description
+    compliance_question = Column(Text, nullable=False)  # Compliance question
+    frequency = Column(String(50), nullable=True)  # Frequency (e.g., "Quarterly", "Monthly")
+    responsible_person_id = Column(Integer, ForeignKey("users.id"), nullable=True)  # Responsibility
+    requirement = Column(Text, nullable=True)  # Optional: additional requirement details
     regulation_reference = Column(String(200), nullable=True)
     compliance_status = Column(SQLEnum(ComplianceStatus), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -308,6 +351,7 @@ class ComplianceItem(Base):
 
     # Relationships
     risk_event = relationship("RiskEvent", back_populates="compliance_items")
+    responsible_person = relationship("User", foreign_keys=[responsible_person_id])
 
 
 # ============================================================================
@@ -315,22 +359,22 @@ class ComplianceItem(Base):
 # ============================================================================
 
 class TreatmentPlan(Base):
-    """Risk treatment plans"""
+    """Risk treatment plans - Improvement Actions"""
     __tablename__ = "treatment_plans"
 
     id = Column(Integer, primary_key=True, index=True)
     risk_event_id = Column(Integer, ForeignKey("risk_events.id"), nullable=False)
     entity_id = Column(Integer, ForeignKey("entities.id"), nullable=False, index=True)
-    treatment_type = Column(String(100), nullable=False)  # Avoid, Mitigate, Transfer, Accept
-    description = Column(Text, nullable=False)
-    responsible_person_id = Column(Integer, ForeignKey("users.id"), nullable=True)
-    target_completion_date = Column(DateTime(timezone=True), nullable=True)
-    status = Column(String(50), nullable=False)  # Planned, In Progress, Completed, Cancelled
+    improvement_action = Column(Text, nullable=False)  # Improvement Action description
+    due_date = Column(DateTime(timezone=True), nullable=True)  # Due date for the action
+    responsible_person_id = Column(Integer, ForeignKey("users.id"), nullable=True)  # Responsibility
+    treatment_type = Column(String(100), nullable=True)  # Avoid, Mitigate, Transfer, Accept (optional)
+    status = Column(String(50), nullable=False, default="Planned")  # Planned, In Progress, Completed, Cancelled
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
     # Relationships
-    risk_event = relationship("RiskEvent")
+    risk_event = relationship("RiskEvent", back_populates="treatment_plans")
     responsible_person = relationship("User", foreign_keys=[responsible_person_id])
 
 
@@ -475,7 +519,7 @@ class SectorReport(Base):
 
 class NationalReport(Base):
     """National-level consolidated reports (MINECOFIN)"""
-    __tablename__ = "national_reports"
+    __tablename__ = "national_reports"                                        
 
     id = Column(Integer, primary_key=True, index=True)
     report_type = Column(String(50), nullable=False)
